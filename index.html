@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Forefrontal Correspondence vs Background Processing — Cognitive Field UI</title>
+<style>
+  :root{
+    --bg:#0b0f16; --panel:#121826; --card:#151e2e; --ink:#e6edf6; --muted:#98a6bf;
+    --front:#7dd3fc;   /* forefrontal agents (blue/cyan) */
+    --back:#a7f3d0;    /* background agents (mint) */
+    --focus:#fbbf24;   /* focus plane */
+    --danger:#ff6b6b;  /* interference */
+    --ok:#86efac;      /* throughput */
+    --accent:#c084fc;  /* decorative */
+    --shadow:0 12px 32px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0; background:linear-gradient(180deg,#0a0f18 0%, #0e1421 100%); color:var(--ink); font:14px/1.35 system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", sans-serif; display:flex; flex-direction:column}
+  header{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 18px; background:#0c1220; border-bottom:1px solid #1a2438; position:sticky; top:0; z-index:10}
+  .brand{display:flex; gap:10px; align-items:center}
+  .logo{width:28px;height:28px;border-radius:8px;background:conic-gradient(from 210deg,#34d399,#60a5fa,#a78bfa,#fb7185,#fbbf24,#34d399); box-shadow:0 0 20px rgba(167,139,250,.25) inset, 0 0 14px rgba(167,139,250,.35)}
+  .title{font-weight:700; letter-spacing:.2px}
+  .subtitle{opacity:.68; font-size:12px}
+  .bar{display:flex; gap:10px; align-items:center; flex-wrap:wrap}
+  .btn{background:var(--card); border:1px solid #212c43; color:var(--ink); padding:8px 12px; border-radius:10px; cursor:pointer; box-shadow:var(--shadow); transition:.2s transform,.2s border-color}
+  .btn:hover{transform:translateY(-1px); border-color:#2f3c5a}
+
+  main{display:grid; grid-template-columns:360px 1fr; gap:16px; padding:16px; min-height:0; height:calc(100% - 60px)}
+  @media (max-width: 980px){ main{grid-template-columns:1fr; height:auto} }
+
+  /* Left Panel */
+  .panel{background:var(--panel); border:1px solid #1a2438; border-radius:16px; padding:14px; box-shadow:var(--shadow); display:flex; flex-direction:column; gap:12px}
+  .section{background:var(--card); border:1px solid #213052; border-radius:12px; padding:12px}
+  .section h3{margin:0 0 8px; font-size:13px; text-transform:uppercase; letter-spacing:.12em; color:#c2cbe2}
+  .row{display:grid; grid-template-columns:1fr auto; align-items:center; gap:10px; margin:10px 0}
+  .hint{color:var(--muted); font-size:12px}
+  .pill{display:inline-flex; gap:6px; align-items:center; padding:4px 8px; border-radius:999px; background:#0f1628; border:1px solid #253457}
+  .dot{width:8px; height:8px; border-radius:50%}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:8px}
+  .input{width:100%; padding:8px 10px; background:#0e1526; color:var(--ink); border:1px solid #26365e; border-radius:10px}
+
+  /* Stage */
+  .stage{position:relative; background:var(--panel); border:1px solid #1a2438; border-radius:16px; overflow:hidden; min-height:300px}
+  canvas{display:block; width:100%; height:100%; background:var(--bg)}
+  .overlay{position:absolute; inset:0; pointer-events:none}
+  .legend{position:absolute; right:10px; top:10px; background:rgba(16,22,38,.8); border:1px solid #26365e; border-radius:12px; padding:10px; pointer-events:auto}
+  .legend h4{margin:0 0 6px; font-size:12px; color:#cbd5ea}
+  .legend .i{display:flex; align-items:center; gap:8px; font-size:12px; color:#c8d0e2; margin:4px 0}
+  .sw{width:14px; height:14px; border-radius:50%}
+  .sw.square{border-radius:3px}
+  .meters{position:absolute; left:10px; top:10px; display:grid; gap:8px; pointer-events:auto}
+  .meter{background:#0e1629; border:1px solid #243357; border-radius:10px; padding:8px; width:230px}
+  .meter h5{margin:0 0 6px; font-size:12px; color:#c2cbe2}
+  .barwrap{height:10px; background:#0a1222; border:1px solid #1d2b49; border-radius:999px; overflow:hidden}
+  .barin{height:100%; width:50%}
+  .dragger{position:absolute; top:0; height:100%; width:2px; background:linear-gradient(var(--focus), #ffe08a); box-shadow:0 0 8px rgba(251,191,36,.85); cursor:ew-resize}
+  .drag-handle{position:absolute; top:50%; left:-10px; transform:translateY(-50%); width:22px; height:22px; border-radius:50%; background:radial-gradient(circle at 30% 30%, #fff, #ffd46a); border:1px solid #7a5a1a}
+
+  footer{padding:10px 16px; color:var(--muted); display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap}
+  .tag{display:inline-flex; gap:6px; align-items:center; padding:4px 8px; border-radius:999px; background:#101833; border:1px solid #243357; font-size:12px}
+  .chip{width:8px; height:8px; border-radius:50%}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"></div>
+    <div>
+      <div class="title">Forefrontal vs Background Processing</div>
+      <div class="subtitle">Everything in front of the scene (Forefrontal Correspondence) vs everything in the back (Background Processing)</div>
+    </div>
+  </div>
+  <div class="bar">
+    <button class="btn" id="preset-focus">Focused Work</button>
+    <button class="btn" id="preset-monitor">Open Monitoring</button>
+    <button class="btn" id="preset-flow">Flow State</button>
+    <button class="btn" id="preset-overwhelm">Overwhelm</button>
+    <button class="btn" id="btn-snapshot">Export PNG</button>
+  </div>
+</header>
+
+<main>
+  <aside class="panel" aria-label="Controls">
+    <section class="section">
+      <h3>Field Mix</h3>
+      <div class="row"><div class="pill"><span class="dot" style="background:var(--front)"></span> Forefrontal (Front)</div><div id="frontLbl">60%</div></div>
+      <div class="row"><input type="range" id="mixFront" min="0" max="100" value="60"/><div class="hint">Share of tasks in front</div></div>
+      <div class="row"><div class="pill"><span class="dot" style="background:var(--back)"></span> Background (Back)</div><div id="backLbl">40%</div></div>
+    </section>
+
+    <section class="section">
+      <h3>Global Parameters</h3>
+      <div class="row"><input type="range" id="executive" min="0" max="100" value="70"/><div class="hint">Executive Control (front gain)</div></div>
+      <div class="row"><input type="range" id="throughput" min="0" max="100" value="55"/><div class="hint">Background Throughput</div></div>
+      <div class="row"><input type="range" id="novelty" min="0" max="100" value="40"/><div class="hint">Task Novelty</div></div>
+      <div class="row"><input type="range" id="noise" min="0" max="100" value="25"/><div class="hint">Environmental Noise</div></div>
+      <div class="row"><input type="range" id="multitask" min="0" max="100" value="35"/><div class="hint">Multitask Pressure</div></div>
+    </section>
+
+    <section class="section">
+      <h3>Modifiers</h3>
+      <div class="grid2">
+        <label><input type="checkbox" id="habit" checked/> Habit Bias (favor old tasks)</label>
+        <label><input type="checkbox" id="mindwand"/> Mind‑Wandering</label>
+        <label><input type="checkbox" id="chunking" checked/> Chunking (group front tasks)</label>
+        <label><input type="checkbox" id="inhibit" checked/> Inhibit Distractions</label>
+      </div>
+    </section>
+
+    <section class="section" style="border-style:dashed">
+      <h3>String Theory Separator</h3>
+      <div class="row" style="grid-template-columns:1fr;">
+        <input class="input" id="stringSep" placeholder="e.g., Focus | Novelty | Background | Flow | Multitask | Noise" />
+      </div>
+      <div class="hint">Press Enter to nudge parameters by keywords.</div>
+    </section>
+
+    <section class="section">
+      <h3>About</h3>
+      <div class="hint">Drag the golden focus plane to move the front/back boundary. Front tasks (triangles) lock to the plane and to your cursor vector field; background tasks (dots) surf parallax currents. Meters show Working Memory, Throughput, and Interference.</div>
+    </section>
+  </aside>
+
+  <section class="stage" aria-label="Visualization">
+    <canvas id="cx"></canvas>
+    <div class="overlay">
+      <div class="meters">
+        <div class="meter"><h5>Working Memory (Front)</h5><div class="barwrap"><div class="barin" id="wmBar" style="background:linear-gradient(90deg,var(--front),#c7f0ff)"></div></div><div class="hint"><span id="wmLbl">0.62</span> — capacity used</div></div>
+        <div class="meter"><h5>Background Throughput</h5><div class="barwrap"><div class="barin" id="tpBar" style="background:linear-gradient(90deg,var(--ok),#e6ffe9)"></div></div><div class="hint"><span id="tpLbl">0.55</span> — items/sec (norm.)</div></div>
+        <div class="meter"><h5>Interference Index</h5><div class="barwrap"><div class="barin" id="intrBar" style="background:linear-gradient(90deg,var(--danger),#ffb3b3)"></div></div><div class="hint"><span id="intrLbl">0.18</span> — lower is better</div></div>
+      </div>
+      <div class="legend">
+        <h4>Legend</h4>
+        <div class="i"><span class="sw square" style="background:var(--front)"></span> Front task (triangle)</div>
+        <div class="i"><span class="sw" style="background:var(--back)"></span> Background task (dot)</div>
+        <div class="i"><span class="sw square" style="background:var(--focus)"></span> Focus plane (drag)</div>
+      </div>
+    </div>
+    <div id="dragLine" class="dragger"><div class="drag-handle" title="Drag to shift Front ↔ Back"></div></div>
+  </section>
+</main>
+
+<footer>
+  <div class="tag"><span class="chip" style="background:var(--front)"></span> Front tasks: <span id="frontCount">—</span></div>
+  <div class="tag"><span class="chip" style="background:var(--back)"></span> Back tasks: <span id="backCount">—</span></div>
+  <div class="tag"><span class="chip" style="background:var(--danger)"></span> Interference spikes: <span id="spikeCount">—</span></div>
+</footer>
+
+<script>
+(()=>{
+  const S={width:1280,height:720, planeX:0.45, front:[], back:[], stars:[], links:[],
+    mixFront:0.6, executive:0.7, throughput:0.55, novelty:0.4, noise:0.25, multitask:0.35,
+    habit:true, mindwand:false, chunking:true, inhibit:true, running:true, spikes:0 };
+
+  // DOM
+  const cx = document.getElementById('cx');
+  const dragLine = document.getElementById('dragLine');
+  const wmBar=document.getElementById('wmBar'), tpBar=document.getElementById('tpBar'), intrBar=document.getElementById('intrBar');
+  const wmLbl=document.getElementById('wmLbl'), tpLbl=document.getElementById('tpLbl'), intrLbl=document.getElementById('intrLbl');
+  const frontCount=document.getElementById('frontCount'), backCount=document.getElementById('backCount'), spikeCount=document.getElementById('spikeCount');
+  const mixFront=document.getElementById('mixFront'); const frontLbl=document.getElementById('frontLbl'); const backLbl=document.getElementById('backLbl');
+  const executive=document.getElementById('executive'); const throughput=document.getElementById('throughput'); const novelty=document.getElementById('novelty');
+  const noise=document.getElementById('noise'); const multitask=document.getElementById('multitask');
+  const habit=document.getElementById('habit'); const mindwand=document.getElementById('mindwand'); const chunking=document.getElementById('chunking'); const inhibit=document.getElementById('inhibit');
+  const stringSep=document.getElementById('stringSep');
+  const btnSnap=document.getElementById('btn-snapshot');
+  const presetFocus=document.getElementById('preset-focus');
+  const presetMonitor=document.getElementById('preset-monitor');
+  const presetFlow=document.getElementById('preset-flow');
+  const presetOver=document.getElementById('preset-overwhelm');
+
+  const R=(a,b)=>Math.random()*(b-a)+a; const RI=(a,b)=>Math.floor(R(a,b+1)); const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  function resize(){
+    const rect=cx.parentElement.getBoundingClientRect(); S.width=Math.max(600,rect.width); S.height=Math.max(360,rect.height); cx.width=S.width; cx.height=S.height; dragLine.style.left=(S.planeX*S.width-1)+'px';
+  }
+  window.addEventListener('resize', resize);
+
+  function init(){ resize(); makeStars(); makeTasks(); hook(); requestAnimationFrame(loop); }
+
+  function makeStars(){
+    S.stars = Array.from({length:180}, ()=>({x:R(0,S.width), y:R(0,S.height), r:R(0.4,1.6), s:R(0.2,1.2)}));
+  }
+
+  function makeTasks(){
+    const N=140; const nFront=Math.round(N*S.mixFront); const nBack=N-nFront;
+    // front tasks: triangles that seek the plane and cursor, may cluster if chunking
+    S.front=Array.from({length:nFront},()=>({x:R(0,S.width), y:R(0,S.height), vx:R(-0.3,0.3), vy:R(-0.3,0.3), w:R(8,14)}));
+    // background tasks: small dots that follow parallax flows
+    S.back=Array.from({length:nBack},()=>({x:R(0,S.width), y:R(0,S.height), vx:R(-0.6,0.6), vy:R(-0.6,0.6), r:R(1.8,3.2)}));
+    frontCount.textContent=S.front.length; backCount.textContent=S.back.length; spikeCount.textContent=S.spikes;
+  }
+
+  function hook(){
+    mixFront.addEventListener('input', e=>{S.mixFront=e.target.value/100; frontLbl.textContent=Math.round(S.mixFront*100)+'%'; backLbl.textContent=(100-Math.round(S.mixFront*100))+'%'; makeTasks();});
+    executive.addEventListener('input', e=>S.executive=e.target.value/100);
+    throughput.addEventListener('input', e=>S.throughput=e.target.value/100);
+    novelty.addEventListener('input', e=>S.novelty=e.target.value/100);
+    noise.addEventListener('input', e=>S.noise=e.target.value/100);
+    multitask.addEventListener('input', e=>S.multitask=e.target.value/100);
+
+    habit.addEventListener('change', e=>S.habit=e.target.checked);
+    mindwand.addEventListener('change', e=>S.mindwand=e.target.checked);
+    chunking.addEventListener('change', e=>S.chunking=e.target.checked);
+    inhibit.addEventListener('change', e=>S.inhibit=e.target.checked);
+
+    stringSep.addEventListener('keydown', (e)=>{ if(e.key==='Enter') applyStringSep(e.target.value); });
+
+    // drag plane
+    const stage=cx.parentElement; let dragging=false;
+    stage.addEventListener('pointerdown', e=>{const rect=stage.getBoundingClientRect(); const x=e.clientX-rect.left; const px=S.planeX*S.width; if(Math.abs(x-px)<16){dragging=true; stage.setPointerCapture(e.pointerId);} });
+    stage.addEventListener('pointermove', e=>{ if(!dragging) return; const rect=stage.getBoundingClientRect(); const x=e.clientX-rect.left; S.planeX=clamp(x/S.width, .05,.95); dragLine.style.left=(S.planeX*S.width-1)+'px'; });
+    stage.addEventListener('pointerup', e=>{dragging=false;});
+
+    // presets
+    presetFocus.onclick=()=> setVals({mixFront:75, exec:85, tp:35, nov:30, noi:10, mul:15, hab:true, mw:false, chk:true, inh:true});
+    presetMonitor.onclick=()=> setVals({mixFront:40, exec:45, tp:70, nov:45, noi:25, mul:30, hab:false, mw:true, chk:false, inh:false});
+    presetFlow.onclick=()=> setVals({mixFront:60, exec:75, tp:65, nov:55, noi:15, mul:25, hab:true, mw:true, chk:true, inh:true});
+    presetOver.onclick=()=> setVals({mixFront:55, exec:35, tp:20, nov:80, noi:65, mul:80, hab:false, mw:true, chk:false, inh:false});
+
+    // export
+    btnSnap.onclick=()=>{const a=document.createElement('a'); a.download='forefrontal_background_ui.png'; a.href=cx.toDataURL('image/png'); a.click();};
+
+    // cursor vector field
+    window.addEventListener('pointermove', e=>{const rect=cx.getBoundingClientRect(); S.mouse={x:e.clientX-rect.left, y:e.clientY-rect.top}});
+  }
+
+  function setVals(v){
+    mixFront.value=v.mixFront; S.mixFront=v.mixFront/100; frontLbl.textContent=v.mixFront+'%'; backLbl.textContent=(100-v.mixFront)+'%';
+    executive.value=v.exec; S.executive=v.exec/100; throughput.value=v.tp; S.throughput=v.tp/100; novelty.value=v.nov; S.novelty=v.nov/100; noise.value=v.noi; S.noise=v.noi/100; multitask.value=v.mul; S.multitask=v.mul/100;
+    habit.checked=v.hab; S.habit=v.hab; mindwand.checked=v.mw; S.mindwand=v.mw; chunking.checked=v.chk; S.chunking=v.chk; inhibit.checked=v.inh; S.inhibit=v.inh;
+    makeTasks();
+  }
+
+  function applyStringSep(text){
+    const parts=text.split('|').map(s=>s.trim().toLowerCase());
+    let V={mixFront:Math.round(S.mixFront*100), exec:Math.round(S.executive*100), tp:Math.round(S.throughput*100), nov:Math.round(S.novelty*100), noi:Math.round(S.noise*100), mul:Math.round(S.multitask*100), hab:S.habit, mw:S.mindwand, chk:S.chunking, inh:S.inhibit};
+    for(const p of parts){
+      if(p.includes('focus')) V.exec=clamp(V.exec+15,0,100);
+      if(p.includes('background')) V.tp=clamp(V.tp+15,0,100), V.mixFront=clamp(V.mixFront-10,0,100);
+      if(p.includes('novel')) V.nov=clamp(V.nov+20,0,100);
+      if(p.includes('habit')) V.hab=true;
+      if(p.includes('noise')) V.noi=clamp(V.noi+20,0,100);
+      if(p.includes('multitask')) V.mul=clamp(V.mul+25,0,100);
+      if(p.includes('wander')) V.mw=true;
+      if(p.includes('flow')) {V.exec=clamp(V.exec+10,0,100); V.tp=clamp(V.tp+10,0,100); V.noi=clamp(V.noi-10,0,100);}
+    }
+    setVals(V);
+  }
+
+  // --- Cognitive metrics
+  function metrics(){
+    // Working memory (front): grows with executive control & novelty; penalized by noise & multitask
+    const wm = clamp( S.executive*0.7 + S.novelty*0.3 - S.noise*0.35 - S.multitask*0.25, 0, 1 );
+    // Throughput (background): base on throughput & habit; hurt by mind‑wandering? actually raised; penalized by interference
+    const tp = clamp( S.throughput*0.7 + (S.habit?0.15:0) + (S.mindwand?0.05:0) - S.noise*0.2, 0, 1 );
+    // Interference: crossover between planes, increases with noise, multitask, high novelty when exec low
+    const cross = Math.abs(S.mixFront-0.5)*0.6; // balanced planes reduce interference
+    const intr = clamp( S.noise*0.6 + S.multitask*0.5 + S.novelty*(1-S.executive)*0.5 - cross, 0, 1 );
+    return {wm,tp,intr};
+  }
+
+  // --- Dynamics
+  function step(dt){
+    const px = S.planeX*S.width; const mouse = S.mouse || {x:S.width*0.7, y:S.height*0.5};
+
+    // background parallax currents
+    const t = performance.now()*0.00025;
+    const k1 = 0.0009 + S.throughput*0.0012; const kN = 0.0008 + S.noise*0.0015;
+
+    for(const b of S.back){
+      const fx = Math.sin((b.y+t*90)*k1)*18 + Math.cos((b.x-t*60)*kN)*10;
+      const fy = Math.cos((b.x+t*70)*k1)*18 + Math.sin((b.y+t*45)*kN)*10;
+      // mild push away from plane when inhibit distractions
+      const repel = S.inhibit? Math.sign(b.x-px)*0.12 : 0;
+      b.vx += (fx*0.002 + repel*(1-S.mixFront))*dt*60;
+      b.vy += (fy*0.002)*dt*60;
+      // mind-wandering adds drift
+      if(S.mindwand){ b.vx += (Math.random()-.5)*0.02; b.vy += (Math.random()-.5)*0.02; }
+      // noise jitters
+      b.vx += (Math.random()-.5)*S.noise*0.02; b.vy += (Math.random()-.5)*S.noise*0.02;
+      b.x += b.vx; b.y += b.vy; wrap(b);
+    }
+
+    // front tasks seek plane and cursor; novelty adds exploratory wobble; chunking clusters triangles
+    for(const a of S.front){
+      let ax=0, ay=0;
+      const dx = px - a.x; ax += dx*0.0015*(0.6+S.executive*0.8);
+      // steer toward cursor beyond plane
+      const vecx = (mouse.x - a.x), vecy = (mouse.y - a.y);
+      ax += vecx*0.0007*S.executive; ay += vecy*0.0007*S.executive;
+      // novelty exploration
+      ax += (Math.random()-.5)*S.novelty*0.02; ay += (Math.random()-.5)*S.novelty*0.02;
+      // chunking: attract to nearby front tasks
+      if(S.chunking){
+        let nx=0, ny=0, c=0; for(const o of S.front){ const d=Math.hypot(o.x-a.x,o.y-a.y); if(d>0 && d<80){ nx+=o.x; ny+=o.y; c++; }}
+        if(c>0){ ax += ((nx/c)-a.x)*0.0008; ay += ((ny/c)-a.y)*0.0008; }
+      }
+      // inhibition trims velocity spikes from noise
+      const damp = S.inhibit? 0.9:1.0;
+      a.vx = (a.vx + ax*dt*60)*damp; a.vy = (a.vy + ay*dt*60)*damp;
+      a.x += a.vx; a.y += a.vy; wrap(a);
+    }
+
+    // spike detection (interference events near plane with high noise+multitask)
+    if(S.noise+S.multitask>0.9){
+      for(const a of S.front){ if(Math.abs(a.x-px)<6 && Math.random()<0.02){ S.spikes++; }}
+      spikeCount.textContent=S.spikes;
+    }
+  }
+
+  function wrap(o){ if(o.x<0) o.x+=S.width; if(o.x>S.width) o.x-=S.width; if(o.y<0) o.y+=S.height; if(o.y>S.height) o.y-=S.height; }
+
+  function draw(){
+    const g=cx.getContext('2d'); g.clearRect(0,0,S.width,S.height);
+
+    // starfield (background layer)
+    for(const s of S.stars){ g.fillStyle=`rgba(255,255,255,${0.15 + s.s*0.08})`; g.beginPath(); g.arc(s.x,s.y,s.r,0,Math.PI*2); g.fill(); }
+
+    // soft back haze
+    const backHaze = g.createLinearGradient(0,0,S.width,0);
+    backHaze.addColorStop(0, 'rgba(167,243,208,0.06)');
+    backHaze.addColorStop(S.planeX, 'rgba(167,243,208,0.12)');
+    backHaze.addColorStop(1, 'rgba(167,243,208,0.04)');
+    g.fillStyle=backHaze; g.fillRect(0,0,S.width,S.height);
+
+    // background tasks (dots)
+    for(const b of S.back){ g.fillStyle='rgba(167,243,208,0.95)'; g.beginPath(); g.arc(b.x,b.y,b.r,0,Math.PI*2); g.fill(); }
+
+    // focus plane
+    g.save(); g.strokeStyle = '#ffd46a'; g.lineWidth=2; g.setLineDash([8,6]); const px=S.planeX*S.width; g.beginPath(); g.moveTo(px,0); g.lineTo(px,S.height); g.stroke(); g.restore();
+
+    // front field glow
+    const fg = g.createLinearGradient(0,0,S.width,0);
+    fg.addColorStop(0,'rgba(125,211,252,0.18)'); fg.addColorStop(S.planeX,'rgba(125,211,252,0.28)'); fg.addColorStop(1,'rgba(125,211,252,0.08)');
+    g.fillStyle=fg; g.fillRect(0,0,px,S.height);
+
+    // draw front tasks (triangles)
+    for(const a of S.front){
+      g.save(); g.translate(a.x,a.y); g.rotate((a.vx+a.vy)*0.04);
+      const s = a.w*(0.8+S.executive*0.6); g.fillStyle='rgba(125,211,252,0.95)';
+      g.beginPath(); g.moveTo(0,-s*0.6); g.lineTo(-s*0.5, s*0.5); g.lineTo(s*0.5, s*0.5); g.closePath(); g.fill(); g.restore();
+    }
+
+    // meters
+    const M=metrics();
+    wmBar.style.width=(M.wm*100)+'%'; tpBar.style.width=(M.tp*100)+'%'; intrBar.style.width=(M.intr*100)+'%';
+    wmLbl.textContent=M.wm.toFixed(2); tpLbl.textContent=M.tp.toFixed(2); intrLbl.textContent=M.intr.toFixed(2);
+  }
+
+  // loop
+  let last=performance.now();
+  function loop(now){ const dt=Math.min(0.05,(now-last)/1000); last=now; step(dt); draw(); if(S.running) requestAnimationFrame(loop); }
+
+  // presets
+  // Already wired in hook();
+
+  // go
+  init();
+})();
+</script>
+</body>
+</html>
